@@ -1,0 +1,1920 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <title>Automata report - gnp + gg(nn + n + nnn)* + pn</title>
+  <style>
+    body {
+      font: 15px/1.55 Georgia, serif;
+      color: #111;
+      max-width: 980px;
+      margin: 30px auto;
+      padding: 0 22px
+    }
+
+    h1 {
+      font-size: 30px;
+      margin: 0 0 4px
+    }
+
+    h2 {
+      border-bottom: 2px solid #1d4ed8;
+      padding-bottom: 4px;
+      margin-top: 34px;
+      color: #1d4ed8;
+      page-break-after: avoid
+    }
+
+    h3 {
+      margin: 20px 0 6px
+    }
+
+    table {
+      border-collapse: collapse;
+      margin: 8px 0 14px;
+      font: 13px Consolas, monospace
+    }
+
+    th,
+    td {
+      border: 1px solid #9aa7bd;
+      padding: 4px 10px;
+      text-align: center
+    }
+
+    th {
+      background: #e8eefb
+    }
+
+    td:first-child {
+      text-align: left
+    }
+
+    .box {
+      border: 1px solid #9aa7bd;
+      border-radius: 8px;
+      padding: 8px;
+      margin: 10px 0;
+      overflow: auto;
+      background: #fff
+    }
+
+    svg {
+      max-width: 100%;
+      height: auto
+    }
+
+    .ok {
+      color: #15803d;
+      font-weight: 700
+    }
+
+    .no {
+      color: #b91c1c;
+      font-weight: 700
+    }
+
+    code {
+      background: #eef2fb;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: Consolas, monospace
+    }
+
+    pre {
+      background: #f1f5fb;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font: 13px/1.6 Consolas, monospace;
+      white-space: pre-wrap
+    }
+
+    .meta {
+      color: #444
+    }
+
+    .step {
+      margin: 3px 0;
+      font-size: 13.5px
+    }
+
+    @media print {
+      h2 {
+        page-break-before: auto
+      }
+
+      .box {
+        page-break-inside: avoid
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Regular Expression to Minimal DFA</h1>
+  <p class="meta">Regular expression: <code>gnp + gg(nn + n + nnn)* + pn</code> &nbsp; parsed as
+    <code>g·n·p + g·g·(n·n + n + n·n·n)* + p·n</code><br>Alphabet: {g, n, p}</p>
+  <h2>Scope and requirement coverage</h2>
+  <p>This report covers the regular expression <code>gnp + gg(nn + n + nnn)* + pn</code> only: its ε-NFA, DFA, minimal
+    DFA, diagrams, string simulation and error handling. Malformed input is reported with a friendly message and the
+    exact position of the error; any other expression is not supported.</p>
+  <table>
+    <tr>
+      <th>Requirement of the course brief</th>
+      <th>Where it is done (report section / program tab)</th>
+    </tr>
+    <tr>
+      <td style="text-align:left">RE → NFA with Thompson's construction, intermediate steps, transition table with
+        ε-moves</td>
+      <td style="text-align:left">Section 2 / tab "Thompson NFA"</td>
+    </tr>
+    <tr>
+      <td style="text-align:left">NFA → DFA by subset construction with ε-closure, NFA states of every DFA state</td>
+      <td style="text-align:left">Section 3 / tab "Subset DFA"</td>
+    </tr>
+    <tr>
+      <td style="text-align:left">DFA minimization with own Hopcroft and Table-Filling code (no library), before and
+        after tables</td>
+      <td style="text-align:left">Section 4 / tab "Minimized DFA"</td>
+    </tr>
+    <tr>
+      <td style="text-align:left">Automatic diagrams: start state green, final states double circle (blue), labelled
+        transitions; all tables shown</td>
+      <td style="text-align:left">Sections 2-4 / diagram canvases, SVG, PNG and DOT export</td>
+    </tr>
+    <tr>
+      <td style="text-align:left">String simulation module, several strings, step-by-step trace, Accepted / Rejected
+      </td>
+      <td style="text-align:left">Section 5 / tab "Simulate"</td>
+    </tr>
+    <tr>
+      <td style="text-align:left">Error detection for invalid expressions with friendly messages</td>
+      <td style="text-align:left">Section 6 / input box</td>
+    </tr>
+    <tr>
+      <td style="text-align:left">Theory, mapping of every coded step to an automata concept, input / output examples
+      </td>
+      <td style="text-align:left">Section 1, 5 and tab "Theory &amp; code"</td>
+    </tr>
+  </table>
+  <h2>1. Theoretical background</h2>
+  <p><b>Thompson's construction</b> converts a regular expression into an ε-NFA by structural induction. Each operator
+    adds at most two states and the result has one start and one accept state: a symbol a is two states joined by an
+    a-arc; union r+s adds a new start with ε-arcs into both parts and ε-arcs from both into a new accept; concatenation
+    links the accept state of r to the start state of s by ε; star r* adds a new start and accept with ε-arcs to skip,
+    enter, repeat and leave r.</p>
+  <p><b>Subset construction</b> converts the NFA to a DFA. Each DFA state is a set of NFA states. The start state is
+    ε-closure({start}); the transition on a is ε-closure(move(T, a)); a set containing the NFA accept state is final.
+  </p>
+  <p><b>DFA minimization.</b> Two states are equivalent when no string distinguishes them (Myhill-Nerode). Hopcroft's
+    algorithm refines the partition {F, Q\F} using splitter sets; the table-filling algorithm marks distinguishable
+    pairs until no change. Both were implemented manually, without library routines, and give the same partition.</p>
+  <h3>Language of the expression</h3>
+  <p>Because the alternative <code>n</code> is inside the star, <code>(nn + n + nnn)*</code> generates exactly the
+    strings <code>n<sup>k</sup></code> (k ≥ 0), so the language is
+    <b>L = { gnp, pn } ∪ { g g n<sup>k</sup> : k ≥ 0 }</b> over the alphabet {g, n, p}. The minimal DFA has 6 states
+    (plus one trap state for the dead configuration), and every string that is not in L, or that contains a symbol
+    outside {g, n, p}, is rejected.
+  </p>
+  <h2>2. Thompson NFA (36 states)</h2>
+  <div class="box"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-87 -176 1708 337" width="1708" height="337">
+      <rect x="-87" y="-176" width="1708" height="337" fill="#ffffff" />
+      <defs>
+        <marker id="gv8-n" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"
+          markerUnits="userSpaceOnUse">
+          <path d="M0,0.5 L9,4.5 L0,8.5 z" fill="#475569" />
+        </marker>
+        <marker id="gv8-h" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"
+          markerUnits="userSpaceOnUse">
+          <path d="M0,0.5 L9,4.5 L0,8.5 z" fill="#e11d48" />
+        </marker>
+      </defs>
+      <g data-layer="edges">
+        <g class="gv-edge" data-key="0&gt;1" opacity="1">
+          <path d="M 15.77225279090703 -6.343188622430002 Q 46 -18.5 74.37218805722155 -29.910553892578235" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="0&gt;31" opacity="1">
+          <path d="M 15.77225279090703 6.343188622430002 Q 46 18.5 74.37218805722155 29.910553892578235" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="1&gt;2" opacity="1">
+          <path d="M 107.77225279090703 -43.343188622430006 Q 138 -55.5 166.37218805722156 -66.91055389257824"
+            fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="1&gt;8" opacity="1">
+          <path d="M 102.84830118874571 -23.91128878314376 Q 138 18.5 171.87542808316655 59.371440404690084" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="2&gt;3" opacity="1">
+          <path d="M 201 -74 Q 230 -74 257 -74" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)"
+            data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="3&gt;4" opacity="1">
+          <path d="M 293 -74 Q 322 -74 349 -74" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)"
+            data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="4&gt;5" opacity="1">
+          <path d="M 383.77225279090703 -67.65681137757 Q 414 -55.5 442.37218805722154 -44.089446107421765" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="5&gt;6" opacity="1">
+          <path d="M 477 -37 Q 506 -37 533 -37" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)"
+            data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="6&gt;7" opacity="1">
+          <path d="M 569 -37 Q 598 -37 625 -37" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)"
+            data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="7&gt;30" opacity="1">
+          <path
+            d="M 659.3350737155795 -29.662731152687545 Q 1050.143106259295 157.32454100820868 1454.1976796440447 6.639080504402617"
+            fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="8&gt;9" opacity="1">
+          <path d="M 201 74 Q 230 74 257 74" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)"
+            data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="9&gt;10" opacity="1">
+          <path d="M 293 74 Q 322 74 349 74" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)"
+            data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="10&gt;11" opacity="1">
+          <path d="M 383.77225279090703 67.65681137757 Q 414 55.5 442.37218805722154 44.089446107421765" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="11&gt;12" opacity="1">
+          <path d="M 477 37 Q 506 37 533 37" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)"
+            data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="12&gt;13" opacity="1">
+          <path d="M 569 37 Q 598 37 625 37" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)"
+            data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="12&gt;29" opacity="1">
+          <path
+            d="M 567.9283918974337 42.94022992499181 Q 973.856893740705 194.32454100820868 1362.8607999649405 8.200476946996273"
+            fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="13&gt;14" opacity="1">
+          <path d="M 657.246628655311 26.34510303811939 Q 690 0 721.1949444440642 -25.091585748486374" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="13&gt;22" opacity="1">
+          <path d="M 661 37 Q 690 37 717 37" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)"
+            data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="14&gt;15" opacity="1">
+          <path d="M 751.772252790907 -43.343188622430006 Q 782 -55.5 810.3721880572216 -66.91055389257824" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="14&gt;19" opacity="1">
+          <path d="M 751.772252790907 -30.656811377569998 Q 782 -18.5 810.3721880572216 -7.089446107421766" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="15&gt;16" opacity="1">
+          <path d="M 845 -74 Q 874 -74 901 -74" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)"
+            data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="16&gt;17" opacity="1">
+          <path d="M 935.772252790907 -67.65681137757 Q 966 -55.5 994.3721880572216 -44.089446107421765" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="17&gt;18" opacity="1">
+          <path d="M 1029 -37 Q 1058 -37 1085 -37" fill="none" stroke="#475569" stroke-width="1.5"
+            marker-end="url(#gv8-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="18&gt;21" opacity="1">
+          <path d="M 1121 -37 Q 1150 -37 1177 -37" fill="none" stroke="#475569" stroke-width="1.5"
+            marker-end="url(#gv8-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="19&gt;20" opacity="1">
+          <path d="M 845 0 Q 874 0 901 0" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)"
+            data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="20&gt;21" opacity="1">
+          <path
+            d="M 936.1313847284072 5.364552800011485 Q 1067.0351160804323 48.89708211349445 1180.186546294698 -26.467446562667206"
+            fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="21&gt;28" opacity="1">
+          <path d="M 1211.772252790907 -30.656811377569998 Q 1242 -18.5 1270.3721880572216 -7.089446107421766"
+            fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="22&gt;23" opacity="1">
+          <path d="M 751.772252790907 43.343188622430006 Q 782 55.5 810.3721880572216 66.91055389257824" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="23&gt;24" opacity="1">
+          <path d="M 845 74 Q 874 74 901 74" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)"
+            data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="24&gt;25" opacity="1">
+          <path d="M 935.772252790907 67.65681137757 Q 966 55.5 994.3721880572216 44.089446107421765" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="25&gt;26" opacity="1">
+          <path d="M 1029 37 Q 1058 37 1085 37" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)"
+            data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="26&gt;27" opacity="1">
+          <path d="M 1121 37 Q 1150 37 1177 37" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)"
+            data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="27&gt;28" opacity="1">
+          <path d="M 1211.772252790907 30.656811377569998 Q 1242 18.5 1270.3721880572216 7.089446107421766" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="28&gt;13" opacity="1">
+          <path
+            d="M 1274.1746793191585 -9.892447021434991 Q 951.0867051333928 -241.07194308365 658.0838943640291 24.246807476444616"
+            fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="28&gt;29" opacity="1">
+          <path d="M 1305 0 Q 1334 0 1361 0" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)"
+            data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="29&gt;30" opacity="1">
+          <path d="M 1397 0 Q 1426 0 1453 0" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)"
+            data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="30&gt;35" opacity="1">
+          <path d="M 1489 0 Q 1518 0 1540 0" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)"
+            data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="31&gt;32" opacity="1">
+          <path d="M 107.77225279090703 30.656811377569998 Q 138 18.5 166.37218805722156 7.089446107421766" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="32&gt;33" opacity="1">
+          <path d="M 201 0 Q 230 0 257 0" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)"
+            data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="33&gt;34" opacity="1">
+          <path d="M 293 0 Q 322 0 349 0" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)"
+            data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="34&gt;35" opacity="1">
+          <path d="M 384.30834474092296 4.79978039197733 Q 966 176 1540.976454483403 6.776160553379761" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv8-n)" data-n="n" />
+        </g>
+      </g>
+      <g data-layer="labels">
+        <g opacity="1" data-key="0&gt;1">
+          <rect x="36.93611021203214" y="-27.31343562875206" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="45.53611021203214" y="-14.113435628752061" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="0&gt;31">
+          <rect x="36.93611021203214" y="9.31343562875206" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none"
+            stroke-width="1" /><text x="45.53611021203214" y="22.51343562875206" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="1&gt;2">
+          <rect x="128.93611021203216" y="-64.31343562875206" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="137.53611021203216" y="-51.11343562875206" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="1&gt;8">
+          <rect x="129.08093231797807" y="9.115037905386579" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="137.68093231797806" y="22.31503790538658" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="2&gt;3">
+          <rect x="220.9" y="-83" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="229.5" y="-69.8" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">g</text>
+        </g>
+        <g opacity="1" data-key="3&gt;4">
+          <rect x="312.9" y="-83" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="321.5" y="-69.8" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="4&gt;5">
+          <rect x="404.93611021203213" y="-64.68656437124794" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="413.53611021203216" y="-51.48656437124794" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">n</text>
+        </g>
+        <g opacity="1" data-key="5&gt;6">
+          <rect x="496.9" y="-46" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="505.5" y="-32.8" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="6&gt;7">
+          <rect x="588.9" y="-46" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="597.5" y="-32.8" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">p</text>
+        </g>
+        <g opacity="1" data-key="7&gt;30">
+          <rect x="1044.8547414695538" y="63.9063578420331" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none"
+            stroke-width="1" /><text x="1053.4547414695537" y="77.1063578420331" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="8&gt;9">
+          <rect x="220.9" y="65" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="229.5" y="78.2" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">g</text>
+        </g>
+        <g opacity="1" data-key="9&gt;10">
+          <rect x="312.9" y="65" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="321.5" y="78.2" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="10&gt;11">
+          <rect x="404.93611021203213" y="46.68656437124794" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="413.53611021203216" y="59.88656437124794" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">g</text>
+        </g>
+        <g opacity="1" data-key="11&gt;12">
+          <rect x="496.9" y="28" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="505.5" y="41.2" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="12&gt;13">
+          <rect x="588.9" y="28" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="597.5" y="41.2" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="12&gt;29">
+          <rect x="961.025744835946" y="100.94744722210136" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none"
+            stroke-width="1" /><text x="969.6257448359461" y="114.14744722210136" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="13&gt;14">
+          <rect x="681.0103932748438" y="-8.686620677591746" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="689.6103932748438" y="4.513379322408254" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="13&gt;22">
+          <rect x="680.9" y="28" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="689.5" y="41.2" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="14&gt;15">
+          <rect x="772.9361102120322" y="-64.31343562875206" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="781.5361102120322" y="-51.11343562875206" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="14&gt;19">
+          <rect x="772.9361102120322" y="-27.68656437124794" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="781.5361102120322" y="-14.48656437124794" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="15&gt;16">
+          <rect x="864.9" y="-83" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="873.5" y="-69.8" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">n</text>
+        </g>
+        <g opacity="1" data-key="16&gt;17">
+          <rect x="956.9361102120322" y="-64.68656437124794" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="965.5361102120322" y="-51.48656437124794" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="17&gt;18">
+          <rect x="1048.9" y="-46" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="1057.5" y="-32.8" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">n</text>
+        </g>
+        <g opacity="1" data-key="18&gt;21">
+          <rect x="1140.9" y="-46" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="1149.5" y="-32.8" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="19&gt;20">
+          <rect x="864.9" y="-9" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="873.5" y="4.2" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">n</text>
+        </g>
+        <g opacity="1" data-key="20&gt;21">
+          <rect x="1053.9970407959927" y="10.172817616083293" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="1062.5970407959926" y="23.372817616083292" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="21&gt;28">
+          <rect x="1232.9361102120324" y="-27.68656437124794" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="1241.5361102120323" y="-14.48656437124794" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="22&gt;23">
+          <rect x="772.9361102120322" y="46.31343562875206" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none"
+            stroke-width="1" /><text x="781.5361102120322" y="59.51343562875206" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">n</text>
+        </g>
+        <g opacity="1" data-key="23&gt;24">
+          <rect x="864.9" y="65" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="873.5" y="78.2" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="24&gt;25">
+          <rect x="956.9361102120322" y="46.68656437124794" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none"
+            stroke-width="1" /><text x="965.5361102120322" y="59.88656437124794" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">n</text>
+        </g>
+        <g opacity="1" data-key="25&gt;26">
+          <rect x="1048.9" y="28" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="1057.5" y="41.2" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="26&gt;27">
+          <rect x="1140.9" y="28" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="1149.5" y="41.2" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">n</text>
+        </g>
+        <g opacity="1" data-key="27&gt;28">
+          <rect x="1232.9361102120324" y="9.68656437124794" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none"
+            stroke-width="1" /><text x="1241.5361102120323" y="22.88656437124794" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="28&gt;13">
+          <rect x="950.0079959874932" y="-125.94738142807259" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="958.6079959874933" y="-112.74738142807259" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="28&gt;29">
+          <rect x="1324.9" y="-9" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="1333.5" y="4.2" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="29&gt;30">
+          <rect x="1416.9" y="-9" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="1425.5" y="4.2" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="30&gt;35">
+          <rect x="1507.65" y="-9" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="1516.25" y="4.2" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="31&gt;32">
+          <rect x="128.93611021203216" y="9.68656437124794" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none"
+            stroke-width="1" /><text x="137.53611021203216" y="22.88656437124794" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">p</text>
+        </g>
+        <g opacity="1" data-key="32&gt;33">
+          <rect x="220.9" y="-9" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="229.5" y="4.2" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">ε</text>
+        </g>
+        <g opacity="1" data-key="33&gt;34">
+          <rect x="312.9" y="-9" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="321.5" y="4.2" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">n</text>
+        </g>
+        <g opacity="1" data-key="34&gt;35">
+          <rect x="955.7211998060815" y="81.89398523633928" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none"
+            stroke-width="1" /><text x="964.3211998060815" y="95.09398523633928" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">ε</text>
+        </g>
+      </g>
+      <g data-layer="nodes">
+        <g class="gv-node" data-id="0" transform="translate(0,0)" opacity="1" style="">
+          <circle r="17" fill="#4ade80" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">0</text>
+          <path d="M -63 0 L -19 0" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#gv8-n)" />
+          <title>NFA state 0 · ε-closure = {0,1,2,8,31}</title>
+        </g>
+        <g class="gv-node" data-id="1" transform="translate(92,-37)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">1</text>
+          <title>NFA state 1 · ε-closure = {1,2,8}</title>
+        </g>
+        <g class="gv-node" data-id="2" transform="translate(184,-74)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">2</text>
+          <title>NFA state 2 · ε-closure = {2}</title>
+        </g>
+        <g class="gv-node" data-id="3" transform="translate(276,-74)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">3</text>
+          <title>NFA state 3 · ε-closure = {3,4}</title>
+        </g>
+        <g class="gv-node" data-id="4" transform="translate(368,-74)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">4</text>
+          <title>NFA state 4 · ε-closure = {4}</title>
+        </g>
+        <g class="gv-node" data-id="5" transform="translate(460,-37)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">5</text>
+          <title>NFA state 5 · ε-closure = {5,6}</title>
+        </g>
+        <g class="gv-node" data-id="6" transform="translate(552,-37)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">6</text>
+          <title>NFA state 6 · ε-closure = {6}</title>
+        </g>
+        <g class="gv-node" data-id="7" transform="translate(644,-37)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">7</text>
+          <title>NFA state 7 · ε-closure = {7,30,35}</title>
+        </g>
+        <g class="gv-node" data-id="8" transform="translate(184,74)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">8</text>
+          <title>NFA state 8 · ε-closure = {8}</title>
+        </g>
+        <g class="gv-node" data-id="9" transform="translate(276,74)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">9</text>
+          <title>NFA state 9 · ε-closure = {9,10}</title>
+        </g>
+        <g class="gv-node" data-id="10" transform="translate(368,74)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">10</text>
+          <title>NFA state 10 · ε-closure = {10}</title>
+        </g>
+        <g class="gv-node" data-id="11" transform="translate(460,37)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">11</text>
+          <title>NFA state 11 · ε-closure = {11,12,13,14,15,19,22,29,30,35}</title>
+        </g>
+        <g class="gv-node" data-id="12" transform="translate(552,37)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">12</text>
+          <title>NFA state 12 · ε-closure = {12,13,14,15,19,22,29,30,35}</title>
+        </g>
+        <g class="gv-node" data-id="13" transform="translate(644,37)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">13</text>
+          <title>NFA state 13 · ε-closure = {13,14,15,19,22}</title>
+        </g>
+        <g class="gv-node" data-id="14" transform="translate(736,-37)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">14</text>
+          <title>NFA state 14 · ε-closure = {14,15,19}</title>
+        </g>
+        <g class="gv-node" data-id="15" transform="translate(828,-74)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">15</text>
+          <title>NFA state 15 · ε-closure = {15}</title>
+        </g>
+        <g class="gv-node" data-id="16" transform="translate(920,-74)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">16</text>
+          <title>NFA state 16 · ε-closure = {16,17}</title>
+        </g>
+        <g class="gv-node" data-id="17" transform="translate(1012,-37)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">17</text>
+          <title>NFA state 17 · ε-closure = {17}</title>
+        </g>
+        <g class="gv-node" data-id="18" transform="translate(1104,-37)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">18</text>
+          <title>NFA state 18 · ε-closure = {13,14,15,18,19,21,22,28,29,30,35}</title>
+        </g>
+        <g class="gv-node" data-id="19" transform="translate(828,0)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">19</text>
+          <title>NFA state 19 · ε-closure = {19}</title>
+        </g>
+        <g class="gv-node" data-id="20" transform="translate(920,0)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">20</text>
+          <title>NFA state 20 · ε-closure = {13,14,15,19,20,21,22,28,29,30,35}</title>
+        </g>
+        <g class="gv-node" data-id="21" transform="translate(1196,-37)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">21</text>
+          <title>NFA state 21 · ε-closure = {13,14,15,19,21,22,28,29,30,35}</title>
+        </g>
+        <g class="gv-node" data-id="22" transform="translate(736,37)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">22</text>
+          <title>NFA state 22 · ε-closure = {22}</title>
+        </g>
+        <g class="gv-node" data-id="23" transform="translate(828,74)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">23</text>
+          <title>NFA state 23 · ε-closure = {23,24}</title>
+        </g>
+        <g class="gv-node" data-id="24" transform="translate(920,74)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">24</text>
+          <title>NFA state 24 · ε-closure = {24}</title>
+        </g>
+        <g class="gv-node" data-id="25" transform="translate(1012,37)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">25</text>
+          <title>NFA state 25 · ε-closure = {25,26}</title>
+        </g>
+        <g class="gv-node" data-id="26" transform="translate(1104,37)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">26</text>
+          <title>NFA state 26 · ε-closure = {26}</title>
+        </g>
+        <g class="gv-node" data-id="27" transform="translate(1196,37)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">27</text>
+          <title>NFA state 27 · ε-closure = {13,14,15,19,22,27,28,29,30,35}</title>
+        </g>
+        <g class="gv-node" data-id="28" transform="translate(1288,0)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">28</text>
+          <title>NFA state 28 · ε-closure = {13,14,15,19,22,28,29,30,35}</title>
+        </g>
+        <g class="gv-node" data-id="29" transform="translate(1380,0)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">29</text>
+          <title>NFA state 29 · ε-closure = {29,30,35}</title>
+        </g>
+        <g class="gv-node" data-id="30" transform="translate(1472,0)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">30</text>
+          <title>NFA state 30 · ε-closure = {30,35}</title>
+        </g>
+        <g class="gv-node" data-id="31" transform="translate(92,37)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">31</text>
+          <title>NFA state 31 · ε-closure = {31}</title>
+        </g>
+        <g class="gv-node" data-id="32" transform="translate(184,0)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">32</text>
+          <title>NFA state 32 · ε-closure = {32,33}</title>
+        </g>
+        <g class="gv-node" data-id="33" transform="translate(276,0)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">33</text>
+          <title>NFA state 33 · ε-closure = {33}</title>
+        </g>
+        <g class="gv-node" data-id="34" transform="translate(368,0)" opacity="1" style="">
+          <circle r="17" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">34</text>
+          <title>NFA state 34 · ε-closure = {34,35}</title>
+        </g>
+        <g class="gv-node" data-id="35" transform="translate(1564,0)" opacity="1" style="">
+          <circle r="17" fill="#dbeafe" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" />
+          <circle r="22" fill="none" stroke="#2563eb" stroke-width="2.2" /><text text-anchor="middle" y="4.6"
+            font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">35</text>
+          <title>NFA state 35 · ε-closure = {35}</title>
+        </g>
+      </g>
+    </svg></div>
+  <h3>Transition table (with ε-moves)</h3>
+  <table>
+    <tr>
+      <th>State</th>
+      <th>g</th>
+      <th>n</th>
+      <th>p</th>
+      <th>ε</th>
+    </tr>
+    <tr>
+      <td>→ 0</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{1,31}</td>
+    </tr>
+    <tr>
+      <td>1</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{2,8}</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>{3}</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{4}</td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td>–</td>
+      <td>{5}</td>
+      <td>–</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{6}</td>
+    </tr>
+    <tr>
+      <td>6</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{7}</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>7</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{30}</td>
+    </tr>
+    <tr>
+      <td>8</td>
+      <td>{9}</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>9</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{10}</td>
+    </tr>
+    <tr>
+      <td>10</td>
+      <td>{11}</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>11</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{12}</td>
+    </tr>
+    <tr>
+      <td>12</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{13,29}</td>
+    </tr>
+    <tr>
+      <td>13</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{14,22}</td>
+    </tr>
+    <tr>
+      <td>14</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{15,19}</td>
+    </tr>
+    <tr>
+      <td>15</td>
+      <td>–</td>
+      <td>{16}</td>
+      <td>–</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>16</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{17}</td>
+    </tr>
+    <tr>
+      <td>17</td>
+      <td>–</td>
+      <td>{18}</td>
+      <td>–</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>18</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{21}</td>
+    </tr>
+    <tr>
+      <td>19</td>
+      <td>–</td>
+      <td>{20}</td>
+      <td>–</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>20</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{21}</td>
+    </tr>
+    <tr>
+      <td>21</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{28}</td>
+    </tr>
+    <tr>
+      <td>22</td>
+      <td>–</td>
+      <td>{23}</td>
+      <td>–</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>23</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{24}</td>
+    </tr>
+    <tr>
+      <td>24</td>
+      <td>–</td>
+      <td>{25}</td>
+      <td>–</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>25</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{26}</td>
+    </tr>
+    <tr>
+      <td>26</td>
+      <td>–</td>
+      <td>{27}</td>
+      <td>–</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>27</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{28}</td>
+    </tr>
+    <tr>
+      <td>28</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{13,29}</td>
+    </tr>
+    <tr>
+      <td>29</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{30}</td>
+    </tr>
+    <tr>
+      <td>30</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{35}</td>
+    </tr>
+    <tr>
+      <td>31</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{32}</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>32</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{33}</td>
+    </tr>
+    <tr>
+      <td>33</td>
+      <td>–</td>
+      <td>{34}</td>
+      <td>–</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>34</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>{35}</td>
+    </tr>
+    <tr>
+      <td>* 35</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+    </tr>
+  </table>
+  <h3>Construction steps</h3>
+  <div class="step"><b>#1 Rule 1 - single symbol 'g'</b> on <code>g</code>: Two new states 2 and 3, joined by one arc
+    labelled 'g'.</div>
+  <div class="step"><b>#2 Rule 1 - single symbol 'n'</b> on <code>n</code>: Two new states 4 and 5, joined by one arc
+    labelled 'n'.</div>
+  <div class="step"><b>#3 Rule 3 - concatenation</b> on <code>gn</code>: ε-arc from the accept state 3 of the left part
+    to the start state 4 of the right part. New start = 2, new accept = 5.</div>
+  <div class="step"><b>#4 Rule 1 - single symbol 'p'</b> on <code>p</code>: Two new states 6 and 7, joined by one arc
+    labelled 'p'.</div>
+  <div class="step"><b>#5 Rule 3 - concatenation</b> on <code>gnp</code>: ε-arc from the accept state 5 of the left part
+    to the start state 6 of the right part. New start = 2, new accept = 7.</div>
+  <div class="step"><b>#6 Rule 1 - single symbol 'g'</b> on <code>g</code>: Two new states 8 and 9, joined by one arc
+    labelled 'g'.</div>
+  <div class="step"><b>#7 Rule 1 - single symbol 'g'</b> on <code>g</code>: Two new states 10 and 11, joined by one arc
+    labelled 'g'.</div>
+  <div class="step"><b>#8 Rule 3 - concatenation</b> on <code>gg</code>: ε-arc from the accept state 9 of the left part
+    to the start state 10 of the right part. New start = 8, new accept = 11.</div>
+  <div class="step"><b>#9 Rule 1 - single symbol 'n'</b> on <code>n</code>: Two new states 15 and 16, joined by one arc
+    labelled 'n'.</div>
+  <div class="step"><b>#10 Rule 1 - single symbol 'n'</b> on <code>n</code>: Two new states 17 and 18, joined by one arc
+    labelled 'n'.</div>
+  <div class="step"><b>#11 Rule 3 - concatenation</b> on <code>nn</code>: ε-arc from the accept state 16 of the left
+    part to the start state 17 of the right part. New start = 15, new accept = 18.</div>
+  <div class="step"><b>#12 Rule 1 - single symbol 'n'</b> on <code>n</code>: Two new states 19 and 20, joined by one arc
+    labelled 'n'.</div>
+  <div class="step"><b>#13 Rule 2 - union (+)</b> on <code>nn + n</code>: New start 14 branches by ε to 15 and 19; both
+    branches end with ε into the new accept state 21.</div>
+  <div class="step"><b>#14 Rule 1 - single symbol 'n'</b> on <code>n</code>: Two new states 22 and 23, joined by one arc
+    labelled 'n'.</div>
+  <div class="step"><b>#15 Rule 1 - single symbol 'n'</b> on <code>n</code>: Two new states 24 and 25, joined by one arc
+    labelled 'n'.</div>
+  <div class="step"><b>#16 Rule 3 - concatenation</b> on <code>nn</code>: ε-arc from the accept state 23 of the left
+    part to the start state 24 of the right part. New start = 22, new accept = 25.</div>
+  <div class="step"><b>#17 Rule 1 - single symbol 'n'</b> on <code>n</code>: Two new states 26 and 27, joined by one arc
+    labelled 'n'.</div>
+  <div class="step"><b>#18 Rule 3 - concatenation</b> on <code>nnn</code>: ε-arc from the accept state 25 of the left
+    part to the start state 26 of the right part. New start = 22, new accept = 27.</div>
+  <div class="step"><b>#19 Rule 2 - union (+)</b> on <code>nn + n + nnn</code>: New start 13 branches by ε to 14 and 22;
+    both branches end with ε into the new accept state 28.</div>
+  <div class="step"><b>#20 Rule 4 - Kleene star (*)</b> on <code>(nn + n + nnn)*</code>: New start 12 and new accept 29.
+    ε-arcs: 12→13 (enter), 12→29 (zero repetitions), 28→13 (repeat), 28→29 (leave).</div>
+  <div class="step"><b>#21 Rule 3 - concatenation</b> on <code>gg(nn + n + nnn)*</code>: ε-arc from the accept state 11
+    of the left part to the start state 12 of the right part. New start = 8, new accept = 29.</div>
+  <div class="step"><b>#22 Rule 2 - union (+)</b> on <code>gnp + gg(nn + n + nnn)*</code>: New start 1 branches by ε to
+    2 and 8; both branches end with ε into the new accept state 30.</div>
+  <div class="step"><b>#23 Rule 1 - single symbol 'p'</b> on <code>p</code>: Two new states 31 and 32, joined by one arc
+    labelled 'p'.</div>
+  <div class="step"><b>#24 Rule 1 - single symbol 'n'</b> on <code>n</code>: Two new states 33 and 34, joined by one arc
+    labelled 'n'.</div>
+  <div class="step"><b>#25 Rule 3 - concatenation</b> on <code>pn</code>: ε-arc from the accept state 32 of the left
+    part to the start state 33 of the right part. New start = 31, new accept = 34.</div>
+  <div class="step"><b>#26 Rule 2 - union (+)</b> on <code>gnp + gg(nn + n + nnn)* + pn</code>: New start 0 branches by
+    ε to 1 and 31; both branches end with ε into the new accept state 35.</div>
+  <h2>3. Subset construction (10 DFA states)</h2>
+  <div class="box"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-94 -205 908 395" width="908" height="395">
+      <rect x="-94" y="-205" width="908" height="395" fill="#ffffff" />
+      <defs>
+        <marker id="gv9-n" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"
+          markerUnits="userSpaceOnUse">
+          <path d="M0,0.5 L9,4.5 L0,8.5 z" fill="#475569" />
+        </marker>
+        <marker id="gv9-h" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"
+          markerUnits="userSpaceOnUse">
+          <path d="M0,0.5 L9,4.5 L0,8.5 z" fill="#e11d48" />
+        </marker>
+      </defs>
+      <g data-layer="edges">
+        <g class="gv-edge" data-key="q0&gt;q1" opacity="1">
+          <path d="M 22.85817953278378 -7.31461745049081 Q 75 -24 125.23697217281757 -40.07583109530162" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv9-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="q0&gt;q2" opacity="1">
+          <path d="M 22.85817953278378 7.31461745049081 Q 75 24 125.23697217281757 40.07583109530162" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv9-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="q1&gt;q3" opacity="1">
+          <path d="M 172.85817953278377 -55.31461745049081 Q 225 -72 270.4748514368209 -86.55195245978271" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv9-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="q1&gt;q4" opacity="1">
+          <path d="M 172.85817953278377 -40.68538254950919 Q 225 -24 275.23697217281756 -7.924168904698377" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv9-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="q2&gt;q5" opacity="1">
+          <path d="M 172.85817953278377 55.31461745049081 Q 225 72 270.4748514368209 86.55195245978271" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv9-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="q3&gt;q6" opacity="1">
+          <path d="M 327.6203002687804 -87.16150391399027 Q 375 -72 420.4748514368209 -57.448047540217296" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv9-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="q4&gt;q7" opacity="1">
+          <path d="M 322.85817953278377 7.31461745049081 Q 375 24 420.4748514368209 38.551952459782704" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv9-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="q6&gt;q8" opacity="1">
+          <path d="M 477.6203002687804 -39.16150391399027 Q 525 -24 570.4748514368209 -9.448047540217296" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv9-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="q8&gt;q9" opacity="1">
+          <path d="M 629 0 Q 675 0 719 0" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv9-n)"
+            data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="q9&gt;q9" opacity="1">
+          <path d="M 741 -29 C 720 -75, 780 -75, 759 -30" fill="none" stroke="#475569" stroke-width="1.5"
+            marker-end="url(#gv9-n)" data-n="n" />
+        </g>
+      </g>
+      <g data-layer="labels">
+        <g opacity="1" data-key="q0&gt;q1">
+          <rect x="65.92378792640034" y="-32.847612136448106" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="74.52378792640033" y="-19.647612136448107" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">g</text>
+        </g>
+        <g opacity="1" data-key="q0&gt;q2">
+          <rect x="65.92378792640034" y="14.847612136448106" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="74.52378792640033" y="28.047612136448105" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">p</text>
+        </g>
+        <g opacity="1" data-key="q1&gt;q3">
+          <rect x="214.73325774240118" y="-80.46664247756837" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="223.33325774240117" y="-67.26664247756837" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">g</text>
+        </g>
+        <g opacity="1" data-key="q1&gt;q4">
+          <rect x="215.92378792640034" y="-33.152387863551894" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="224.52378792640033" y="-19.952387863551895" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">n</text>
+        </g>
+        <g opacity="1" data-key="q2&gt;q5">
+          <rect x="214.73325774240118" y="62.46664247756837" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="223.33325774240117" y="75.66664247756837" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">n</text>
+        </g>
+        <g opacity="1" data-key="q3&gt;q6">
+          <rect x="365.9237879264003" y="-81.1523878635519" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none"
+            stroke-width="1" /><text x="374.5237879264003" y="-67.95238786355189" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">n</text>
+        </g>
+        <g opacity="1" data-key="q4&gt;q7">
+          <rect x="364.7332577424011" y="14.466642477568378" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="373.33325774240114" y="27.666642477568377" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">p</text>
+        </g>
+        <g opacity="1" data-key="q6&gt;q8">
+          <rect x="515.9237879264002" y="-33.152387863551894" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="524.5237879264002" y="-19.952387863551895" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">n</text>
+        </g>
+        <g opacity="1" data-key="q8&gt;q9">
+          <rect x="665.9" y="-9" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="674.5" y="4.2" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">n</text>
+        </g>
+        <g opacity="1" data-key="q9&gt;q9">
+          <rect x="741.4" y="-78" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="750" y="-64.8" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">n</text>
+        </g>
+      </g>
+      <g data-layer="nodes">
+        <g class="gv-node" data-id="q0" transform="translate(0,0)" opacity="1" style="">
+          <circle r="24" fill="#4ade80" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">q0</text>
+          <path d="M -70 0 L -26 0" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#gv9-n)" />
+          <title>q0 = NFA states {0, 1, 2, 8, 31}</title>
+        </g>
+        <g class="gv-node" data-id="q1" transform="translate(150,-48)" opacity="1" style="">
+          <circle r="24" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">q1</text>
+          <title>q1 = NFA states {3, 4, 9, 10}</title>
+        </g>
+        <g class="gv-node" data-id="q2" transform="translate(150,48)" opacity="1" style="">
+          <circle r="24" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">q2</text>
+          <title>q2 = NFA states {32, 33}</title>
+        </g>
+        <g class="gv-node" data-id="q3" transform="translate(300,-96)" opacity="1" style="">
+          <circle r="24" fill="#dbeafe" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" />
+          <circle r="29" fill="none" stroke="#2563eb" stroke-width="2.2" /><text text-anchor="middle" y="4.6"
+            font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">q3</text>
+          <title>q3 = NFA states {11, 12, 13, 14, 15, 19, 22, 29, 30, 35}</title>
+        </g>
+        <g class="gv-node" data-id="q4" transform="translate(300,0)" opacity="1" style="">
+          <circle r="24" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">q4</text>
+          <title>q4 = NFA states {5, 6}</title>
+        </g>
+        <g class="gv-node" data-id="q5" transform="translate(300,96)" opacity="1" style="">
+          <circle r="24" fill="#dbeafe" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" />
+          <circle r="29" fill="none" stroke="#2563eb" stroke-width="2.2" /><text text-anchor="middle" y="4.6"
+            font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">q5</text>
+          <title>q5 = NFA states {34, 35}</title>
+        </g>
+        <g class="gv-node" data-id="q6" transform="translate(450,-48)" opacity="1" style="">
+          <circle r="24" fill="#dbeafe" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" />
+          <circle r="29" fill="none" stroke="#2563eb" stroke-width="2.2" /><text text-anchor="middle" y="4.6"
+            font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">q6</text>
+          <title>q6 = NFA states {13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 28, 29, 30, 35}</title>
+        </g>
+        <g class="gv-node" data-id="q7" transform="translate(450,48)" opacity="1" style="">
+          <circle r="24" fill="#dbeafe" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" />
+          <circle r="29" fill="none" stroke="#2563eb" stroke-width="2.2" /><text text-anchor="middle" y="4.6"
+            font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">q7</text>
+          <title>q7 = NFA states {7, 30, 35}</title>
+        </g>
+        <g class="gv-node" data-id="q8" transform="translate(600,0)" opacity="1" style="">
+          <circle r="24" fill="#dbeafe" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" />
+          <circle r="29" fill="none" stroke="#2563eb" stroke-width="2.2" /><text text-anchor="middle" y="4.6"
+            font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">q8</text>
+          <title>q8 = NFA states {13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 28, 29, 30, 35}</title>
+        </g>
+        <g class="gv-node" data-id="q9" transform="translate(750,0)" opacity="1" style="">
+          <circle r="24" fill="#dbeafe" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" />
+          <circle r="29" fill="none" stroke="#2563eb" stroke-width="2.2" /><text text-anchor="middle" y="4.6"
+            font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">q9</text>
+          <title>q9 = NFA states {13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 35}</title>
+        </g>
+      </g>
+    </svg></div>
+  <h3>DFA transition table</h3>
+  <table>
+    <tr>
+      <th>State</th>
+      <th>NFA states</th>
+      <th>g</th>
+      <th>n</th>
+      <th>p</th>
+    </tr>
+    <tr>
+      <td>→ q0</td>
+      <td>{0,1,2,8,31}</td>
+      <td>q1</td>
+      <td>–</td>
+      <td>q2</td>
+    </tr>
+    <tr>
+      <td>q1</td>
+      <td>{3,4,9,10}</td>
+      <td>q3</td>
+      <td>q4</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>q2</td>
+      <td>{32,33}</td>
+      <td>–</td>
+      <td>q5</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>* q3</td>
+      <td>{11,12,13,14,15,19,22,29,30,35}</td>
+      <td>–</td>
+      <td>q6</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>q4</td>
+      <td>{5,6}</td>
+      <td>–</td>
+      <td>–</td>
+      <td>q7</td>
+    </tr>
+    <tr>
+      <td>* q5</td>
+      <td>{34,35}</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>* q6</td>
+      <td>{13,14,15,16,17,19,20,21,22,23,24,28,29,30,35}</td>
+      <td>–</td>
+      <td>q8</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>* q7</td>
+      <td>{7,30,35}</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>* q8</td>
+      <td>{13,14,15,16,17,18,19,20,21,22,23,24,25,26,28,29,30,35}</td>
+      <td>–</td>
+      <td>q9</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>* q9</td>
+      <td>{13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,35}</td>
+      <td>–</td>
+      <td>q9</td>
+      <td>–</td>
+    </tr>
+  </table>
+  <h3>Construction steps</h3>
+  <div class="step">Start state = ε-closure({0}) = {0, 1, 2, 8, 31} → q0</div>
+  <div class="step"><b>q0</b> = {0,1,2,8,31}: on g: closure(move)={3,4,9,10} → q1; on n: closure(move)=∅ → dead; on p:
+    closure(move)={32,33} → q2</div>
+  <div class="step"><b>q1</b> = {3,4,9,10}: on g: closure(move)={11,12,13,14,15,19,22,29,30,35} → q3; on n:
+    closure(move)={5,6} → q4; on p: closure(move)=∅ → dead</div>
+  <div class="step"><b>q2</b> = {32,33}: on g: closure(move)=∅ → dead; on n: closure(move)={34,35} → q5; on p:
+    closure(move)=∅ → dead</div>
+  <div class="step"><b>q3</b> = {11,12,13,14,15,19,22,29,30,35} (final): on g: closure(move)=∅ → dead; on n:
+    closure(move)={13,14,15,16,17,19,20,21,22,23,24,28,29,30,35} → q6; on p: closure(move)=∅ → dead</div>
+  <div class="step"><b>q4</b> = {5,6}: on g: closure(move)=∅ → dead; on n: closure(move)=∅ → dead; on p:
+    closure(move)={7,30,35} → q7</div>
+  <div class="step"><b>q5</b> = {34,35} (final): on g: closure(move)=∅ → dead; on n: closure(move)=∅ → dead; on p:
+    closure(move)=∅ → dead</div>
+  <div class="step"><b>q6</b> = {13,14,15,16,17,19,20,21,22,23,24,28,29,30,35} (final): on g: closure(move)=∅ → dead; on
+    n: closure(move)={13,14,15,16,17,18,19,20,21,22,23,24,25,26,28,29,30,35} → q8; on p: closure(move)=∅ → dead</div>
+  <div class="step"><b>q7</b> = {7,30,35} (final): on g: closure(move)=∅ → dead; on n: closure(move)=∅ → dead; on p:
+    closure(move)=∅ → dead</div>
+  <div class="step"><b>q8</b> = {13,14,15,16,17,18,19,20,21,22,23,24,25,26,28,29,30,35} (final): on g: closure(move)=∅ →
+    dead; on n: closure(move)={13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,35} → q9; on p: closure(move)=∅ →
+    dead</div>
+  <div class="step"><b>q9</b> = {13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,35} (final): on g:
+    closure(move)=∅ → dead; on n: closure(move)={13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,35} → q9; on p:
+    closure(move)=∅ → dead</div>
+  <h2>4. Minimized DFA (6 states plus trap)</h2>
+  <div class="box"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-94 -157 608 299" width="608" height="299">
+      <rect x="-94" y="-157" width="608" height="299" fill="#ffffff" />
+      <defs>
+        <marker id="gv10-n" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"
+          markerUnits="userSpaceOnUse">
+          <path d="M0,0.5 L9,4.5 L0,8.5 z" fill="#475569" />
+        </marker>
+        <marker id="gv10-h" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"
+          markerUnits="userSpaceOnUse">
+          <path d="M0,0.5 L9,4.5 L0,8.5 z" fill="#e11d48" />
+        </marker>
+      </defs>
+      <g data-layer="edges">
+        <g class="gv-edge" data-key="m0&gt;m1" opacity="1">
+          <path d="M 22.85817953278378 7.31461745049081 Q 75 24 125.23697217281757 40.07583109530162" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv10-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="m0&gt;m2" opacity="1">
+          <path d="M 22.85817953278378 -7.31461745049081 Q 75 -24 125.23697217281757 -40.07583109530162" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv10-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="m1&gt;m3" opacity="1">
+          <path d="M 170.21451361587629 35.062711285839185 Q 225 0 273.88958657949314 -31.289335410875612" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv10-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="m1&gt;m4" opacity="1">
+          <path d="M 174 48 Q 225 48 274 48" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv10-n)"
+            data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="m2&gt;m5" opacity="1">
+          <path
+            d="M 171.32506971206845 -36.98903265941543 Q 292.10047494466636 25.372031595835267 419.39261644528307 4.918137039006214"
+            fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#gv10-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="m3&gt;m3" opacity="1">
+          <path d="M 291 -77 C 270 -123, 330 -123, 309 -78" fill="none" stroke="#475569" stroke-width="1.5"
+            marker-end="url(#gv10-n)" data-n="n" />
+        </g>
+        <g class="gv-edge" data-key="m4&gt;m5" opacity="1">
+          <path d="M 322.85817953278377 40.68538254950919 Q 375 24 420.4748514368209 9.448047540217296" fill="none"
+            stroke="#475569" stroke-width="1.5" marker-end="url(#gv10-n)" data-n="n" />
+        </g>
+      </g>
+      <g data-layer="labels">
+        <g opacity="1" data-key="m0&gt;m1">
+          <rect x="65.92378792640034" y="14.847612136448106" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="74.52378792640033" y="28.047612136448105" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">g</text>
+        </g>
+        <g opacity="1" data-key="m0&gt;m2">
+          <rect x="65.92378792640034" y="-32.847612136448106" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="74.52378792640033" y="-19.647612136448107" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">p</text>
+        </g>
+        <g opacity="1" data-key="m1&gt;m3">
+          <rect x="214.92602504884238" y="-8.056656031259106" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="223.52602504884237" y="5.1433439687408935" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">g</text>
+        </g>
+        <g opacity="1" data-key="m1&gt;m4">
+          <rect x="215.9" y="39" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="224.5" y="52.2" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">n</text>
+        </g>
+        <g opacity="1" data-key="m2&gt;m5">
+          <rect x="285.12965901167104" y="-4.33170810718467" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="293.72965901167106" y="8.86829189281533" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">n</text>
+        </g>
+        <g opacity="1" data-key="m3&gt;m3">
+          <rect x="291.4" y="-126" width="17.2" height="18" rx="6" fill="#ffffff" stroke="none" stroke-width="1" /><text
+            x="300" y="-112.8" text-anchor="middle" font-size="12.5"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace" fill="#0f172a"
+            font-weight="600">n</text>
+        </g>
+        <g opacity="1" data-key="m4&gt;m5">
+          <rect x="364.7332577424011" y="15.533357522431622" width="17.2" height="18" rx="6" fill="#ffffff"
+            stroke="none" stroke-width="1" /><text x="373.33325774240114" y="28.73335752243162" text-anchor="middle"
+            font-size="12.5" font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a" font-weight="600">p</text>
+        </g>
+      </g>
+      <g data-layer="nodes">
+        <g class="gv-node" data-id="m0" transform="translate(0,0)" opacity="1" style="">
+          <circle r="24" fill="#4ade80" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">m0</text>
+          <path d="M -70 0 L -26 0" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#gv10-n)" />
+          <title>m0 = merged DFA states {q0}</title>
+        </g>
+        <g class="gv-node" data-id="m1" transform="translate(150,48)" opacity="1" style="">
+          <circle r="24" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">m1</text>
+          <title>m1 = merged DFA states {q1}</title>
+        </g>
+        <g class="gv-node" data-id="m2" transform="translate(150,-48)" opacity="1" style="">
+          <circle r="24" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">m2</text>
+          <title>m2 = merged DFA states {q2}</title>
+        </g>
+        <g class="gv-node" data-id="m3" transform="translate(300,-48)" opacity="1" style="">
+          <circle r="24" fill="#dbeafe" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" />
+          <circle r="29" fill="none" stroke="#2563eb" stroke-width="2.2" /><text text-anchor="middle" y="4.6"
+            font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">m3</text>
+          <title>m3 = merged DFA states {q3, q6, q8, q9}</title>
+        </g>
+        <g class="gv-node" data-id="m4" transform="translate(300,48)" opacity="1" style="">
+          <circle r="24" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" /><text
+            text-anchor="middle" y="4.6" font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">m4</text>
+          <title>m4 = merged DFA states {q4}</title>
+        </g>
+        <g class="gv-node" data-id="m5" transform="translate(450,0)" opacity="1" style="">
+          <circle r="24" fill="#dbeafe" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="" />
+          <circle r="29" fill="none" stroke="#2563eb" stroke-width="2.2" /><text text-anchor="middle" y="4.6"
+            font-size="13.5" font-weight="700"
+            font-family="Consolas, &quot;Cascadia Mono&quot;, &quot;SF Mono&quot;, Menlo, monospace"
+            fill="#0f172a">m5</text>
+          <title>m5 = merged DFA states {q5, q7}</title>
+        </g>
+      </g>
+    </svg></div>
+  <h3>Before minimization</h3>
+  <table>
+    <tr>
+      <th>State</th>
+      <th>NFA states</th>
+      <th>g</th>
+      <th>n</th>
+      <th>p</th>
+    </tr>
+    <tr>
+      <td>→ q0</td>
+      <td>{0,1,2,8,31}</td>
+      <td>q1</td>
+      <td>–</td>
+      <td>q2</td>
+    </tr>
+    <tr>
+      <td>q1</td>
+      <td>{3,4,9,10}</td>
+      <td>q3</td>
+      <td>q4</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>q2</td>
+      <td>{32,33}</td>
+      <td>–</td>
+      <td>q5</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>* q3</td>
+      <td>{11,12,13,14,15,19,22,29,30,35}</td>
+      <td>–</td>
+      <td>q6</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>q4</td>
+      <td>{5,6}</td>
+      <td>–</td>
+      <td>–</td>
+      <td>q7</td>
+    </tr>
+    <tr>
+      <td>* q5</td>
+      <td>{34,35}</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>* q6</td>
+      <td>{13,14,15,16,17,19,20,21,22,23,24,28,29,30,35}</td>
+      <td>–</td>
+      <td>q8</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>* q7</td>
+      <td>{7,30,35}</td>
+      <td>–</td>
+      <td>–</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>* q8</td>
+      <td>{13,14,15,16,17,18,19,20,21,22,23,24,25,26,28,29,30,35}</td>
+      <td>–</td>
+      <td>q9</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td>* q9</td>
+      <td>{13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,35}</td>
+      <td>–</td>
+      <td>q9</td>
+      <td>–</td>
+    </tr>
+  </table>
+  <h3>After minimization</h3>
+  <table>
+    <tr>
+      <th>State</th>
+      <th>Merged DFA states</th>
+      <th>g</th>
+      <th>n</th>
+      <th>p</th>
+    </tr>
+    <tr>
+      <td>→ m0</td>
+      <td>q0</td>
+      <td>m1</td>
+      <td>m6</td>
+      <td>m2</td>
+    </tr>
+    <tr>
+      <td>m1</td>
+      <td>q1</td>
+      <td>m3</td>
+      <td>m4</td>
+      <td>m6</td>
+    </tr>
+    <tr>
+      <td>m2</td>
+      <td>q2</td>
+      <td>m6</td>
+      <td>m5</td>
+      <td>m6</td>
+    </tr>
+    <tr>
+      <td>* m3</td>
+      <td>q3 + q6 + q8 + q9</td>
+      <td>m6</td>
+      <td>m3</td>
+      <td>m6</td>
+    </tr>
+    <tr>
+      <td>m4</td>
+      <td>q4</td>
+      <td>m6</td>
+      <td>m6</td>
+      <td>m5</td>
+    </tr>
+    <tr>
+      <td>* m5</td>
+      <td>q5 + q7</td>
+      <td>m6</td>
+      <td>m6</td>
+      <td>m6</td>
+    </tr>
+    <tr>
+      <td>m6</td>
+      <td>(trap)</td>
+      <td>m6</td>
+      <td>m6</td>
+      <td>m6</td>
+    </tr>
+  </table>
+  <h3>What each state of the minimized DFA means</h3>
+  <table>
+    <tr>
+      <th>State</th>
+      <th>Shortest input</th>
+      <th>Meaning</th>
+    </tr>
+    <tr>
+      <td>→ m0</td>
+      <td>ε</td>
+      <td style="text-align:left">Nothing read yet. g starts gnp or gg…, p starts pn.</td>
+    </tr>
+    <tr>
+      <td>m1</td>
+      <td>g</td>
+      <td style="text-align:left">Read g. A second g continues gg…, an n continues gnp.</td>
+    </tr>
+    <tr>
+      <td>m2</td>
+      <td>p</td>
+      <td style="text-align:left">Read p. Only n can follow (pn).</td>
+    </tr>
+    <tr>
+      <td>* m3</td>
+      <td>gg</td>
+      <td style="text-align:left">Read gg: accepted. Any number of n may follow.</td>
+    </tr>
+    <tr>
+      <td>m4</td>
+      <td>gn</td>
+      <td style="text-align:left">Read gn. Only p can follow (gnp).</td>
+    </tr>
+    <tr>
+      <td>* m5</td>
+      <td>pn</td>
+      <td style="text-align:left">Read pn or gnp: accepted. Nothing may follow.</td>
+    </tr>
+    <tr>
+      <td>m6</td>
+      <td>n</td>
+      <td style="text-align:left">Dead end: no accepted string starts like this.</td>
+    </tr>
+  </table>
+  <h3>Hopcroft steps</h3>
+  <div class="step">Initial partition P = { F, Q∖F } with F = {q3, q5, q6, q7, q8, q9} and Q∖F = {q0, q1, q2, q4, ∅}.
+    Work-list W starts with the smaller block.<br><code>P = {q0,q1,q2,q4,∅} {q3,q5,q6,q7,q8,q9}</code></div>
+  <div class="step">Round 1: take splitter A = {q0, q1, q2, q4, ∅} from W. 4 block(s)
+    split.<br><code>P = {q0,∅} {q1} {q2} {q3,q6,q8,q9} {q4} {q5,q7}</code></div>
+  <div class="step">Round 2: take splitter A = {q1} from W. 1 block(s)
+    split.<br><code>P = {q0} {q1} {q2} {q3,q6,q8,q9} {q4} {q5,q7} {∅}</code></div>
+  <div class="step">Round 3: take splitter A = {q5, q7} from W. No block is
+    split.<br><code>P = {q0} {q1} {q2} {q3,q6,q8,q9} {q4} {q5,q7} {∅}</code></div>
+  <div class="step">Round 4: take splitter A = {q2} from W. No block is
+    split.<br><code>P = {q0} {q1} {q2} {q3,q6,q8,q9} {q4} {q5,q7} {∅}</code></div>
+  <div class="step">Round 5: take splitter A = {q4} from W. No block is
+    split.<br><code>P = {q0} {q1} {q2} {q3,q6,q8,q9} {q4} {q5,q7} {∅}</code></div>
+  <div class="step">Round 6: take splitter A = {q0} from W. No block is
+    split.<br><code>P = {q0} {q1} {q2} {q3,q6,q8,q9} {q4} {q5,q7} {∅}</code></div>
+  <div class="step">W is empty → the partition is stable: 7 equivalence
+    class(es).<br><code>P = {q0} {q1} {q2} {q3,q6,q8,q9} {q4} {q5,q7} {∅}</code></div>
+  <p>Table-filling gives the same partition: <span class="ok">yes</span></p>
+  <h2>5. String simulation</h2>
+  <pre>gg:
+  q0 --g--&gt; q1
+  q1 --g--&gt; q3
+  q3 is a Final State → String Accepted
+
+pn:
+  q0 --p--&gt; q2
+  q2 --n--&gt; q5
+  q5 is a Final State → String Accepted
+
+ggn:
+  q0 --g--&gt; q1
+  q1 --g--&gt; q3
+  q3 --n--&gt; q6
+  q6 is a Final State → String Accepted
+
+gnp:
+  q0 --g--&gt; q1
+  q1 --n--&gt; q4
+  q4 --p--&gt; q7
+  q7 is a Final State → String Accepted
+
+g:
+  q0 --g--&gt; q1
+  q1 is not a Final State → String Rejected
+
+p:
+  q0 --p--&gt; q2
+  q2 is not a Final State → String Rejected
+
+gn:
+  q0 --g--&gt; q1
+  q1 --n--&gt; q4
+  q4 is not a Final State → String Rejected
+
+gnx:
+  q0 --g--&gt; q1
+  q1 --n--&gt; q4
+  q4 --x--&gt; ✗   symbol 'x' is not in the alphabet {g, n, p} → String Rejected
+
+ε:
+  Input is the empty string ε. Start state q0 is not a Final State → String Rejected</pre>
+  <h2>6. Error detection for invalid expressions</h2>
+  <table>
+    <tr>
+      <th>Input</th>
+      <th>Message</th>
+    </tr>
+    <tr>
+      <td>(a+b</td>
+      <td style="text-align:left">Missing closing parenthesis at position 4: the '(' opened at position 1 is never
+        closed.</td>
+    </tr>
+    <tr>
+      <td>a++b</td>
+      <td style="text-align:left">Invalid repetition of operator '++' at positions 2-3: every '+' needs an operand on
+        both sides (write a+b, not a++b).</td>
+    </tr>
+    <tr>
+      <td>a+</td>
+      <td style="text-align:left">Operator '+' at position 2 has no right operand (the expression ends right after it).
+      </td>
+    </tr>
+    <tr>
+      <td>*a</td>
+      <td style="text-align:left">Nothing to repeat: '*' at position 1 has no operand before it.</td>
+    </tr>
+    <tr>
+      <td>()</td>
+      <td style="text-align:left">Empty parentheses at positions 1-2: there is nothing inside the group.</td>
+    </tr>
+    <tr>
+      <td>a)</td>
+      <td style="text-align:left">Unmatched closing parenthesis ')' at position 2: there is no '(' to match it.</td>
+    </tr>
+    <tr>
+      <td>a$b</td>
+      <td style="text-align:left">Invalid character '$' at position 2. Use letters, digits and the operators + * ( )
+        only.</td>
+    </tr>
+    <tr>
+      <td>(a + b)*abb</td>
+      <td style="text-align:left">This analyzer is built for one expression: gnp + gg(nn + n + nnn)* + pn. What you
+        typed is a valid expression, but a different one, so it is not supported.</td>
+    </tr>
+    <tr>
+      <td>gnp + gg(nn + n + nnn)*</td>
+      <td style="text-align:left">This analyzer is built for one expression: gnp + gg(nn + n + nnn)* + pn. What you
+        typed is a valid expression, but a different one, so it is not supported.</td>
+    </tr>
+  </table>
+  <h2>7. Verification</h2>
+  <div>
+    <span class="ok">✓ NFA = DFA = minimized DFA = Python re on 12000 strings (up to length 9)</span><br>
+    <span class="ok">✓ DFA ≡ minimized DFA (exact product-automaton test)</span><br>
+    <span class="ok">✓ Hopcroft = table-filling partition</span><br>
+  </div>
+</body>
+
+</html>
