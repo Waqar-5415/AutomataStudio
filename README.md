@@ -1,12 +1,12 @@
 # Automata Studio
 
-**Automata Studio** is a Python-based application that demonstrates the complete conversion of a Regular Expression into a Thompson NFA, Subset DFA, and Minimized DFA. It provides visual diagrams, transition tables, step-by-step string simulation, and printable reports.
+**Automata Studio** is a Python-based application that demonstrates the complete conversion of a Regular Expression into a simple NFA without epsilon transitions, a Subset DFA, and a Minimized DFA. It provides visual diagrams, transition tables, step-by-step string simulation, and printable reports.
 
 ## 1. Project Overview
 
 Automata Studio demonstrates the following stages of automata construction:
 
-**Regular Expression → Thompson NFA → Subset DFA → Minimized DFA**
+**Regular Expression → Simple NFA (no ε-transitions) → Subset DFA → Minimized DFA**
 
 The application is specifically designed and configured for one regular expression.
 
@@ -34,19 +34,18 @@ The expression `(nn + n + nnn)*` behaves like `n*` because the alternatives `nn`
 
 | Automaton | Number of States |
 |---|---:|
-| Thompson NFA | 36 |
+| Simple NFA | 14 |
 | Subset DFA | 10 |
 | Minimized DFA | 6 |
 | Hidden Trap State | 1 |
 
 ## 2. Features
 
-- **Thompson NFA Construction:** Builds an NFA from the regular expression using Thompson's construction algorithm.
-- **Subset DFA Construction:** Converts the NFA into a DFA using epsilon closures and subset construction.
+- **Simple NFA Construction:** Builds an epsilon-free NFA directly using Glushkov’s position construction (nullable, firstpos, lastpos and followpos). This avoids unnecessary intermediate Thompson states.
+- **Subset DFA Construction:** Converts the epsilon-free NFA into a DFA using subset construction.
 - **DFA Minimization:** Implements both Hopcroft's algorithm and the table-filling method.
 - **Automata Diagrams:** Displays graphical state diagrams with start states, final states, and labelled transitions.
 - **Transition Tables:** Displays transition tables for NFA, DFA, and minimized DFA.
-- **Epsilon Closures:** Shows epsilon transitions and epsilon-closure calculations.
 - **String Simulation:** Simulates input strings step by step and displays state transitions.
 - **Interactive Visualization:** Provides a play-through animation of string simulation on the automata diagram.
 - **Error Detection:** Displays user-friendly errors for malformed regular expressions, including the exact error position.
@@ -78,7 +77,7 @@ AutomataStudio/
 │
 ├── toalib/
 │   ├── config.py
-│   ├── thompson.py
+│   ├── nfa.py
 │   ├── dfa.py
 │   ├── minimize.py
 │   └── regex_parser.py
@@ -179,8 +178,8 @@ The application evaluates the provided strings and displays their acceptance res
 
 | Module | File | Description |
 |---|---|---|
-| Thompson NFA | `toalib/thompson.py` | Thompson construction, construction steps, epsilon transitions, and transition tables |
-| Subset DFA | `toalib/dfa.py` | Converts NFA states into DFA states using epsilon closures and subset construction |
+| Simple NFA | `toalib/nfa.py` | Builds the epsilon-free NFA using Glushkov’s position construction |
+| Subset DFA | `toalib/dfa.py` | Converts epsilon-free NFA states into DFA states using subset construction |
 | DFA Minimization | `toalib/minimize.py` | Implements Hopcroft and table-filling minimization algorithms |
 | Regex Parser | `toalib/regex_parser.py` | Validates expressions and provides user-friendly syntax errors |
 | Configuration | `toalib/config.py` | Stores the supported regular expression and configuration |
@@ -191,12 +190,10 @@ The application evaluates the provided strings and displays their acceptance res
 
 ## 9. Application Tabs
 
-### 9.1 Thompson NFA
-- Displays the Thompson NFA diagram.
-- Shows epsilon transitions.
+### 9.1 Simple NFA
+- Displays the NFA diagram with no epsilon transitions.
 - Provides the NFA transition table.
-- Explains the construction steps.
-- Displays epsilon closures.
+- Explains the Glushkov position construction and its nullable/firstpos/lastpos/followpos calculations.
 
 ### 9.2 Subset DFA
 - Displays the converted DFA.
@@ -266,7 +263,7 @@ python -m unittest discover -s tests -v
 
 The test suite verifies:
 
-1. Thompson NFA construction.
+1. Direct epsilon-free NFA construction using Glushkov position analysis.
 2. Subset DFA construction.
 3. DFA minimization.
 4. Equivalence between the original DFA and minimized DFA.
@@ -292,7 +289,7 @@ For the configured regular expression, the expected automata sizes are:
 
 | Construction Stage | Expected States |
 |---|---:|
-| Thompson NFA | 36 |
+| Simple NFA | 14 |
 | Subset DFA | 10 |
 | Minimized DFA | 6 |
 | Hidden Trap State | 1 |
@@ -319,7 +316,7 @@ Open this file in a web browser to view the sample report.
 
 ## 15. Conclusion
 
-Automata Studio provides an interactive implementation of important concepts from Theory of Automata. It demonstrates how a regular expression is converted into a Thompson NFA, transformed into a DFA, and minimized using two different algorithms.
+Automata Studio provides an interactive implementation of important concepts from Theory of Automata. It demonstrates how a regular expression is converted into an epsilon-free simple NFA, transformed into a DFA, and minimized using two different algorithms.
 
 By combining theoretical explanations, graphical diagrams, transition tables, string simulation, automated testing, and printable reports, the application provides a practical way to understand and explore finite automata.
 

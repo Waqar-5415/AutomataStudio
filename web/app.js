@@ -7,8 +7,8 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let DEFAULT_RE = 'gnp + gg(nn + n + nnn)* + pn';             // confirmed by /api/expression on start
   const TABS = [
-    { id: 'nfa', title: 'Thompson NFA', sub: 'RE → ε-NFA', count: (d) => d.stats.nfa_states },
-    { id: 'dfa', title: 'Subset DFA', sub: 'ε-closure + subsets', count: (d) => d.stats.dfa_states },
+    { id: 'nfa', title: 'Simple NFA', sub: 'RE → NFA without ε', count: (d) => d.stats.nfa_states },
+    { id: 'dfa', title: 'Subset DFA', sub: 'NFA subsets', count: (d) => d.stats.dfa_states },
     { id: 'min', title: 'Minimized DFA', sub: 'Hopcroft / table-filling', count: (d) => d.stats.min_states },
     { id: 'sim', title: 'Simulate', sub: 'test strings step by step' },
     { id: 'theory', title: 'Theory & code', sub: 'concept → function map' },
@@ -51,12 +51,11 @@
   /* ----------------------------------------------------------- graph builders */
   function nfaGraph(d) {
     const n = d.nfa;
-    const clos = {};
-    n.closure.forEach((c) => { clos[c.state] = c.closure; });
+    const finals = new Set(n.accepts);
     const nodes = [];
     for (let i = 0; i < n.n_states; i++) {
-      nodes.push({ id: String(i), label: String(i), start: i === n.start, final: i === n.accept,
-        tip: `NFA state ${i}  ·  ε-closure = ${fmtSet(clos[i])}` });
+      nodes.push({ id: String(i), label: String(i), start: i === n.start, final: finals.has(i),
+        tip: `Simple NFA state ${i}${finals.has(i) ? ' · accepting' : ''}` });
     }
     return { nodes, edges: groupEdges(n.transitions), start: String(n.start) };
   }
@@ -99,18 +98,16 @@
   /* ------------------------------------------------------------------- tables */
   function nfaTable(d) {
     const n = d.nfa;
-    const cols = d.alphabet.concat(['ε']);
+    const cols = d.alphabet;
+    const finals = new Set(n.accepts);
     const map = {};
     n.transitions.forEach(([a, sym, b]) => { ((map[a] = map[a] || {})[sym] = map[a][sym] || []).push(b); });
     const rows = [];
     for (let s = 0; s < n.n_states; s++) {
-      rows.push(`<tr><td>${mark(s, s === n.start, s === n.accept)}</td>` +
+      rows.push(`<tr><td>${mark(s, s === n.start, finals.has(s))}</td>` +
         cols.map((c) => { const t = (map[s] || {})[c]; return t ? `<td>${fmtSet(t)}</td>` : '<td class="dash">–</td>'; }).join('') + '</tr>');
     }
     return table(['State'].concat(cols), rows);
-  }
-  function closureTable(d) {
-    return table(['State', 'ε-closure'], d.nfa.closure.map((c) => `<tr><td>${c.state}</td><td>${fmtSet(c.closure)}</td></tr>`));
   }
   function dfaTable(m, subsetLabel, merged) {
     const rows = m.states.map((s) => {
@@ -175,18 +172,16 @@
     const d = state.data;
     root.innerHTML = `
       <div class="card">
-        <h3 class="serif">Thompson's construction: regular expression → ε-NFA</h3>
-        <p class="sub">Each operator of <code class="mono">${esc(d.normalized)}</code> adds a small piece of NFA with one start and one accept state.
-          ${d.stats.nfa_states} states and ${d.stats.nfa_transitions} transitions were built. Click a construction step below to light up the piece it created.</p>
+        <h3 class="serif">Regular expression → simple NFA</h3>
+        <p class="sub">The NFA is built directly with Glushkov’s position construction, without intermediate Thompson states or epsilon transitions.
+          The resulting NFA for <code class="mono">${esc(d.normalized)}</code> has ${d.stats.nfa_states} states,
+          ${d.stats.nfa_transitions} transitions, and no epsilon-labeled edges.</p>
         <div id="g-nfa"></div>
       </div>
       <div class="grid wide-l">
         <div class="card"><h3 class="serif">NFA transition table</h3>
-          <p class="sub">Columns are input symbols plus ε. <span class="tag s">→</span> start, <span class="tag f">*</span> accept.</p>
+          <p class="sub">Columns contain input symbols only. <span class="tag s">→</span> start, <span class="tag f">*</span> accepting state.</p>
           ${nfaTable(d)}
-          <h3 class="serif" style="margin-top:18px">ε-closure of every state</h3>
-          <p class="sub">States reachable using only ε-moves, used by the subset construction.</p>
-          ${closureTable(d)}
         </div>
         <div class="card"><div class="row" style="justify-content:space-between"><h3 class="serif">Construction steps (${d.nfa.steps.length})</h3>
           <button class="btn small" id="clearHl">Show everything</button></div>
@@ -219,8 +214,9 @@
     root.innerHTML = `
       <div class="card">
         <div class="row" style="justify-content:space-between"><h3 class="serif">Subset construction: NFA → DFA</h3>${trapToggle()}</div>
-        <p class="sub">Every DFA state is a <b>set of NFA states</b>. Start = ε-closure of the NFA start;
-          a subset is final when it contains the NFA accept state (${d.nfa.accept}). ${d.stats.dfa_states} DFA states were reached.</p>
+        <p class="sub">Every DFA state is a <b>set of NFA states</b>. The start subset contains the NFA start;
+          a subset is final when it contains an accepting NFA state (${fmtSet(d.nfa.accepts)}).
+          ${d.stats.dfa_states} DFA states were reached.</p>
         <div id="g-dfa"></div>
       </div>
       <div class="grid wide-l">
@@ -228,11 +224,11 @@
           <p class="sub">A dash means no transition (the empty set, i.e. the dead state).</p>
           ${dfaTable(m, 'subset', false)}</div>
         <div class="card"><h3 class="serif">How each state was built</h3>
-          <p class="sub">For every subset T and symbol a:  U = ε-closure( move(T, a) ).</p>
+          <p class="sub">For every subset T and symbol a: U is the union of the NFA transitions from each state in T.</p>
           <div class="log" id="steps">${d.subset_steps.map((s, i) => s.kind === 'start'
             ? `<div class="step" data-i="${i}"><div class="h"><span class="k">start</span>${esc(s.text)}</div></div>`
             : `<div class="step" data-i="${i}" tabindex="0" role="button"><div class="h"><span class="k">${esc(s.state)}</span>${esc(s.text.replace(/^Process /, ''))}</div>
-              <div class="b">${table(['symbol', 'move(T,a)', 'ε-closure', 'goes to'], s.moves.map((mv) => `<tr><td>${esc(mv.symbol)}</td><td>${fmtSet(mv.move)}</td><td>${fmtSet(mv.closure)}</td>
+              <div class="b">${table(['symbol', 'move(T,a)', 'goes to'], s.moves.map((mv) => `<tr><td>${esc(mv.symbol)}</td><td>${fmtSet(mv.move)}</td>
                 <td>${mv.target ? esc(mv.target) + (mv.new ? ' <span class="tag s">new</span>' : '') : '<span class="dash">dead</span>'}</td></tr>`))}</div></div>`).join('')}</div>
         </div>
       </div>`;
@@ -446,19 +442,12 @@
 
   /* ------------------------------------------------------------------- theory */
   function ruleGraphs() {
-    const E = 'ε';
     return [
-      { t: 'Rule 1: a single symbol  a', p: 'Two states joined by one arc labelled a. (ε works the same way with label ε.)',
-        g: { start: 's', nodes: [{ id: 's', label: 's', start: true }, { id: 'f', label: 'f', final: true }], edges: [{ from: 's', to: 'f', label: 'a' }] } },
-      { t: 'Rule 2: union  r + s', p: 'A new start branches by ε into both machines; both end by ε in a new accept state.',
-        g: { start: 'S', nodes: [{ id: 'S', label: 'S', start: true }, { id: 'r0', label: 'r₀' }, { id: 'r1', label: 'r₁' }, { id: 's0', label: 's₀' }, { id: 's1', label: 's₁' }, { id: 'F', label: 'F', final: true }],
-          edges: [{ from: 'S', to: 'r0', label: E }, { from: 'S', to: 's0', label: E }, { from: 'r0', to: 'r1', label: 'N(r)' }, { from: 's0', to: 's1', label: 'N(s)' }, { from: 'r1', to: 'F', label: E }, { from: 's1', to: 'F', label: E }] } },
-      { t: 'Rule 3: concatenation  r s', p: 'An ε-arc from the accept state of N(r) to the start state of N(s).',
-        g: { start: 'r0', nodes: [{ id: 'r0', label: 'r₀', start: true }, { id: 'r1', label: 'r₁' }, { id: 's0', label: 's₀' }, { id: 's1', label: 's₁', final: true }],
-          edges: [{ from: 'r0', to: 'r1', label: 'N(r)' }, { from: 'r1', to: 's0', label: E }, { from: 's0', to: 's1', label: 'N(s)' }] } },
-      { t: 'Rule 4: Kleene star  r*', p: 'New start and accept. ε lets us skip r, enter r, repeat r (back arc) or leave.',
-        g: { start: 'S', nodes: [{ id: 'S', label: 'S', start: true }, { id: 'r0', label: 'r₀' }, { id: 'r1', label: 'r₁' }, { id: 'F', label: 'F', final: true }],
-          edges: [{ from: 'S', to: 'r0', label: E }, { from: 'r0', to: 'r1', label: 'N(r)' }, { from: 'r1', to: 'F', label: E }, { from: 'r1', to: 'r0', label: E }, { from: 'S', to: 'F', label: E }] } },
+      { t: 'Symbol occurrence', p: 'Each occurrence of a symbol receives a unique position number. The initial state is 0; position states are numbered 1 through m.' },
+      { t: 'Union (r + s)', p: 'nullable(r + s) = nullable(r) OR nullable(s); firstpos and lastpos are the unions of the corresponding sets from both branches.' },
+      { t: 'Concatenation (r s)', p: 'For every i in lastpos(r), add firstpos(s) to followpos(i). The first and last position sets account for whether the left or right operand is nullable.' },
+      { t: 'Kleene star (r*)', p: 'The expression is nullable. For every i in lastpos(r), add firstpos(r) to followpos(i), allowing another repetition.' },
+      { t: 'Accepting states and transitions', p: 'Add transitions 0 --a--> j for positions j in firstpos. For each position i, add i --a--> j for every j in followpos(i), labelled with the symbol at j. State 0 is final if the expression is nullable; every lastpos state is final.' },
     ];
   }
   function viewTheory(root) {
@@ -473,18 +462,16 @@
       </div>
       <div class="card prose">
         <h3 class="serif">Theoretical background</h3>
-        <p><b>Regular expression → NFA (Thompson).</b> A regular expression is built from symbols, union (+), concatenation and star (*).
-          Thompson's construction turns each operator into a small ε-NFA with exactly one start and one accept state, so the NFA for an
-          expression of length m has at most 2m states. It was chosen because it is purely structural: the NFA can be built by walking the parse tree once.</p>
-        <p><b>NFA → DFA (subset construction).</b> A DFA state is a <i>set</i> of NFA states. Two operations drive it:
-          <code>ε-closure(T)</code> (everything reachable from T by ε-moves only) and <code>move(T, a)</code> (everything reachable by one a-arc).
-          The new transition is δ(T, a) = ε-closure(move(T, a)); a set is final when it contains the NFA accept state.</p>
+        <p><b>Regular expression → simple NFA.</b> Glushkov’s position construction assigns one state to each symbol occurrence, plus an initial state. It computes nullable, firstpos, lastpos and followpos directly, so no epsilon transitions are created.
+          It derives transitions from firstpos and followpos. State 0 is accepting when the expression is nullable, and the states in lastpos are accepting.</p>
+        <p><b>NFA → DFA (subset construction).</b> A DFA state is a <i>set</i> of NFA states. The start subset contains the NFA start state,
+          and each transition is the union of the corresponding NFA transitions. A subset is final when it contains an accepting NFA state.</p>
         <p><b>DFA minimization.</b> Two states are equivalent when no string can tell them apart (Myhill–Nerode). <i>Hopcroft's algorithm</i>
           starts from {final, non-final} and repeatedly splits blocks using splitter sets, in O(n·|Σ|·log n). <i>Table-filling</i> marks distinguishable pairs
           until nothing changes, in O(n²·|Σ|). Both are implemented by hand and must agree; the program checks this on every run.</p>
         <p><b>Automata and compilers.</b> Checking that an expression is well formed (matching parentheses, no <span class="kbd">a++b</span>) is a
           parsing problem. The same pipeline, regular expression → DFA, is how lexical analysers (scanners) recognise tokens.</p>
-        <h4>The four Thompson rules</h4>
+        <h4>Glushkov position construction</h4>
         <div class="rules" id="rules"></div>
       </div>
       <div class="card">
@@ -492,9 +479,9 @@
         <p class="sub">Every step shown in this program is produced by the Python function named below (folder <span class="kbd">toalib/</span>).</p>
         ${table(['Automata concept', 'File and function', 'What it does'], [
           ['Syntax check, precedence', 'regex_parser.py · parse, _Parser', 'Recursive-descent parser; reports the exact position of every error.'],
-          ['Thompson rules 0-4', 'thompson.py · _Builder.build', 'Builds the ε-NFA bottom-up and logs every rule application.'],
-          ['ε-closure', 'thompson.py · NFA.epsilon_closure', 'Depth-first search that follows only ε-arcs.'],
-          ['move(T, a)', 'thompson.py · NFA.move', 'Union of the a-successors of every state in T.'],
+          ['Position analysis', 'nfa.py · _position_data', 'Computes nullable, firstpos, lastpos and followpos for each symbol occurrence.'],
+          ['Simple NFA construction', 'nfa.py · build_nfa', 'Creates one initial state and one state per symbol occurrence, with no epsilon edges.'],
+          ['move(T, a)', 'nfa.py · NFA.move', 'Union of the a-successors of every state in T.'],
           ['DFA state = subset of NFA states', 'dfa.py · subset_construction', 'A work-list of frozensets; each new subset becomes q0, q1, …'],
           ['Final DFA state', 'dfa.py · subset_construction', 'A subset is final if it contains the NFA accept state.'],
           ['Complete DFA / trap state', 'dfa.py · complete', 'Adds ∅ so that every transition is defined before minimizing.'],
@@ -509,9 +496,8 @@
     ruleGraphs().forEach((r) => {
       const div = document.createElement('div');
       div.className = 'rule';
-      div.innerHTML = `<h5>${r.t}</h5><div class="gvhost"></div><p>${r.p}</p>`;
+      div.innerHTML = `<h5>${r.t}</h5><p>${r.p}</p>`;
       host.appendChild(div);
-      mountGraph($('.gvhost', div), r.g, { radius: 15, gx: 96, gy: 60, toolbar: false, title: 'rule' });
     });
   }
 
@@ -612,10 +598,10 @@
       pre{background:#f1f5fb;padding:8px 12px;border-radius:6px;font:13px/1.6 Consolas,monospace;white-space:pre-wrap}
       .meta{color:#444} .step{margin:3px 0;font-size:13.5px} @media print{h2{page-break-before:auto} .box{page-break-inside:avoid}}`;
     const nfaRows = (() => {
-      const cols = d.alphabet.concat(['ε']); const map = {};
+      const cols = d.alphabet; const finals = new Set(d.nfa.accepts); const map = {};
       d.nfa.transitions.forEach(([a, sym, b]) => { ((map[a] = map[a] || {})[sym] = map[a][sym] || []).push(b); });
       const out = [];
-      for (let i = 0; i < d.nfa.n_states; i++) out.push([(i === d.nfa.start ? '→ ' : '') + (i === d.nfa.accept ? '* ' : '') + i].concat(cols.map((c) => (map[i] || {})[c] ? fmtSet(map[i][c]) : '–')));
+      for (let i = 0; i < d.nfa.n_states; i++) out.push([(i === d.nfa.start ? '→ ' : '') + (finals.has(i) ? '* ' : '') + i].concat(cols.map((c) => (map[i] || {})[c] ? fmtSet(map[i][c]) : '–')));
       return { head: ['State'].concat(cols), rows: out };
     })();
     const dfaRows = (m, members) => m.states.map((s) => [(s.start ? '→ ' : '') + (s.final ? '* ' : '') + s.name, s.trap ? '(trap)' : (members ? s.info.join(' + ') : fmtSet(s.info))].concat(m.alphabet.map((c) => m.delta[s.name][c] || '–')));
@@ -627,11 +613,11 @@
 <h1>Regular Expression to Minimal DFA</h1>
 <p class="meta">${by ? `Prepared by: <b>${esc(by)}</b><br>` : ''}Regular expression: <code>${esc(d.regex)}</code> &nbsp; parsed as <code>${esc(d.explicit)}</code><br>Alphabet: {${d.alphabet.join(', ')}}</p>
 <h2>Scope and requirement coverage</h2>
-<p>This report covers the regular expression <code>${esc(d.regex)}</code> only: its ε-NFA, DFA, minimal DFA, diagrams, string simulation and error handling. Malformed input is reported with a friendly message and the exact position of the error; any other expression is not supported.</p>
+<p>This report covers the regular expression <code>${esc(d.regex)}</code> only: its epsilon-free NFA, DFA, minimal DFA, diagrams, string simulation and error handling. Malformed input is reported with a friendly message and the exact position of the error; any other expression is not supported.</p>
 <table><tr><th>Requirement of the course brief</th><th>Where it is done (report section / program tab)</th></tr>
 ${[
- ['RE → NFA with Thompson\'s construction, intermediate steps, transition table with ε-moves', 'Section 2 / tab "Thompson NFA"'],
- ['NFA → DFA by subset construction with ε-closure, NFA states of every DFA state', 'Section 3 / tab "Subset DFA"'],
+ ['RE → epsilon-free simple NFA using Glushkov position construction', 'Section 2 / tab "Simple NFA"'],
+ ['NFA → DFA by subset construction, showing the NFA states of every DFA state', 'Section 3 / tab "Subset DFA"'],
  ['DFA minimization with own Hopcroft and Table-Filling code (no library), before and after tables', 'Section 4 / tab "Minimized DFA"'],
  ['Automatic diagrams: start state green, final states double circle (blue), labelled transitions; all tables shown', 'Sections 2-4 / diagram canvases, SVG, PNG and DOT export'],
  ['String simulation module, several strings, step-by-step trace, Accepted / Rejected', 'Section 5 / tab "Simulate"'],
@@ -639,20 +625,20 @@ ${[
  ['Theory, mapping of every coded step to an automata concept, input / output examples', 'Section 1, 5 and tab "Theory &amp; code"'],
 ].map((r) => `<tr><td style="text-align:left">${r[0]}</td><td style="text-align:left">${r[1]}</td></tr>`).join('')}</table>
 <h2>1. Theoretical background</h2>
-<p><b>Thompson's construction</b> converts a regular expression into an ε-NFA by structural induction. Each operator adds at most two states and the result has one start and one accept state: a symbol a is two states joined by an a-arc; union r+s adds a new start with ε-arcs into both parts and ε-arcs from both into a new accept; concatenation links the accept state of r to the start state of s by ε; star r* adds a new start and accept with ε-arcs to skip, enter, repeat and leave r.</p>
-<p><b>Subset construction</b> converts the NFA to a DFA. Each DFA state is a set of NFA states. The start state is ε-closure({start}); the transition on a is ε-closure(move(T, a)); a set containing the NFA accept state is final.</p>
+<p><b>Simple NFA construction</b> uses Glushkov’s position construction. Each occurrence of an input symbol gets a distinct state, in addition to the initial state. The algorithm computes nullable, firstpos, lastpos and followpos from the regular-expression syntax tree. The initial state connects to firstpos; each position connects to the positions in its followpos. The initial state is accepting when the expression is nullable, and lastpos states are accepting. No epsilon transitions or intermediate Thompson states are generated.</p>
+<p><b>Subset construction</b> converts the epsilon-free NFA to a DFA. Each DFA state is a set of NFA states; the start set is {start}, each transition is the union of symbol transitions from the set, and a set containing an NFA accepting state is final.</p>
 <p><b>DFA minimization.</b> Two states are equivalent when no string distinguishes them (Myhill-Nerode). Hopcroft's algorithm refines the partition {F, Q\\F} using splitter sets; the table-filling algorithm marks distinguishable pairs until no change. Both were implemented manually, without library routines, and give the same partition.</p>
 <h3>Language of the expression</h3>
 <p>Because the alternative <code>n</code> is inside the star, <code>(nn + n + nnn)*</code> generates exactly the strings <code>n<sup>k</sup></code> (k ≥ 0), so the language is
 <b>L = { gnp, pn } ∪ { g g n<sup>k</sup> : k ≥ 0 }</b> over the alphabet {g, n, p}. The minimal DFA has ${d.stats.min_states} states (plus one trap state for the dead configuration), and every string that is not in L, or that contains a symbol outside {g, n, p}, is rejected.</p>
-<h2>2. Thompson NFA (${d.stats.nfa_states} states)</h2>
+<h2>2. Simple NFA (${d.stats.nfa_states} states; no epsilon transitions)</h2>
 <div class="box">${nfaSvg}</div>
-<h3>Transition table (with ε-moves)</h3><table>${head(nfaRows.head)}${rows(nfaRows.rows)}</table>
+<h3>Transition table</h3><table>${head(nfaRows.head)}${rows(nfaRows.rows)}</table>
 <h3>Construction steps</h3>${d.nfa.steps.map((s) => `<div class="step"><b>#${s.no} ${esc(s.title)}</b> on <code>${esc(s.expression)}</code>: ${esc(s.text)}</div>`).join('')}
 <h2>3. Subset construction (${d.stats.dfa_states} DFA states)</h2>
 <div class="box">${dfaSvg}</div>
 <h3>DFA transition table</h3><table>${head(['State', 'NFA states'].concat(d.dfa.alphabet))}${rows(dfaRows(d.dfa, false))}</table>
-<h3>Construction steps</h3>${d.subset_steps.map((s) => s.kind === 'start' ? `<div class="step">${esc(s.text)}</div>` : `<div class="step"><b>${esc(s.state)}</b> = ${fmtSet(s.subset)}${s.final ? ' (final)' : ''}: ${s.moves.map((m) => `on ${esc(m.symbol)}: closure(move)=${fmtSet(m.closure)} → ${m.target || 'dead'}`).join('; ')}</div>`).join('')}
+<h3>Construction steps</h3>${d.subset_steps.map((s) => s.kind === 'start' ? `<div class="step">${esc(s.text)}</div>` : `<div class="step"><b>${esc(s.state)}</b> = ${fmtSet(s.subset)}${s.final ? ' (final)' : ''}: ${s.moves.map((m) => `on ${esc(m.symbol)}: move=${fmtSet(m.move)} → ${m.target || 'dead'}`).join('; ')}</div>`).join('')}
 <h2>4. Minimized DFA (${d.stats.min_states} states${d.stats.min_states_complete !== d.stats.min_states ? ' plus trap' : ''})</h2>
 <div class="box">${minSvg}</div>
 <h3>Before minimization</h3><table>${head(['State', 'NFA states'].concat(d.dfa.alphabet))}${rows(dfaRows(d.dfa, false))}</table>
@@ -759,6 +745,6 @@ ${[
     renderPipe();
     await convert(DEFAULT_RE);
   }
-  window.__app = { state, renderView, renderAll, convert, themeColorsFor, graphOf, verifyList, table, nfaTable, dfaTable, minTable, closureTable, dfaView, esc, fmtSet, store };
+  window.__app = { state, renderView, renderAll, convert, themeColorsFor, graphOf, verifyList, table, nfaTable, dfaTable, minTable, dfaView, esc, fmtSet, store };
   document.addEventListener('DOMContentLoaded', init);
 })();

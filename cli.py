@@ -14,7 +14,6 @@ from toalib import Pipeline, RegexError
 from toalib.analysis import to_dot, analyze
 from toalib.dfa import LimitError, simulate
 from toalib.config import EXPRESSION
-from toalib.thompson import EPS
 
 
 def table(headers, rows):
@@ -59,17 +58,17 @@ def main():
     for w in p.parsed.warnings:
         print("Warning:", w)
 
-    # ---- Thompson -----------------------------------------------------
-    print("\n=== STEP 1 - THOMPSON'S CONSTRUCTION (construction log) ===")
+    # ---- Simple NFA (Glushkov position construction) ------------------
+    print("\n=== STEP 1 - SIMPLE NFA CONSTRUCTION ===")
     for s in p.nfa.steps:
         print(f"{s['no']:>3}. {s['title']:<32} [{s['expression']}]  start={s['start']} accept={s['accept']}")
         print("     " + s["text"])
-    cols = p.parsed.alphabet + [EPS]
+    cols = p.nfa.alphabet
     rows = []
     for st in range(p.nfa.n_states):
-        rows.append([mark(st, st == p.nfa.start, st == p.nfa.accept)] +
+        rows.append([mark(st, st == p.nfa.start, st in p.nfa.accepts_states)] +
                     [fmt_set(p.nfa.delta(st, c)) if p.nfa.delta(st, c) else "-" for c in cols])
-    print(f"\nNFA transition table  ({p.nfa.n_states} states;  → start, * accept)")
+    print(f"\nNFA transition table  ({p.nfa.n_states} states; no epsilon transitions)")
     print(table(["State"] + cols, rows))
 
     # ---- subset construction -------------------------------------------
@@ -77,7 +76,7 @@ def main():
     for s in p.subset_steps:
         print("  " + s["text"])
         for m in s.get("moves", []):
-            print(f"      on {m['symbol']}: move={fmt_set(m['move'])}  ε-closure={fmt_set(m['closure'])}"
+            print(f"      on {m['symbol']}: move={fmt_set(m['move'])}"
                   f"  → {m['target'] or '(dead)'}")
     rows = [[mark(s, s == p.dfa.start, s in p.dfa.finals), fmt_set(p.dfa.info[s])] +
             [p.dfa.delta[s].get(c, "-") for c in p.dfa.alphabet] for s in p.dfa.states]

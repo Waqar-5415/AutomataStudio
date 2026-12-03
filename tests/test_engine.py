@@ -4,7 +4,7 @@ Automated tests for the expression   gnp + gg(nn + n + nnn)* + pn
 Run:   python -m unittest discover -s tests -v
 
 What is verified
-  * every machine (Thompson NFA, subset DFA, completed DFA, minimized DFA) accepts EXACTLY the language
+  * every machine (simple NFA, subset DFA, completed DFA, minimized DFA) accepts EXACTLY the language
         L = { gnp, pn }  U  { g g n^k : k >= 0 }
     which is written below by hand, independently of the program and of Python's `re`
     (exhaustive over ALL strings of length 0..9 on {g,n,p}, plus strings with foreign symbols);
@@ -51,13 +51,27 @@ class TestExpression(unittest.TestCase):
     def test_structure_and_sizes(self):
         p = Pipeline(RE50)
         self.assertEqual(p.parsed.alphabet, ["g", "n", "p"])
-        self.assertEqual(p.nfa.n_states, 36)
+        self.assertEqual(p.nfa.n_states, 14)  # one initial state + 13 symbol occurrences
+        self.assertNotIn("ε", [symbol for _, symbol, _ in p.nfa.transitions])
         self.assertEqual(len(p.dfa.states), 10)
         live = [s for s in p.min_dfa.states if s != p.min_dfa.trap]
         self.assertEqual(len(live), 6)
         self.assertIsNotNone(p.min_dfa.trap)
         self.assertEqual(len(p.min_dfa.states), 7)
         self.assertEqual(len(p.min_dfa.finals), 2)                 # {gnp, pn} end-state and the gg n* state
+
+    def test_position_nfa_has_one_state_per_symbol_occurrence(self):
+        p = Pipeline(RE50)
+        symbol_occurrences = sum(1 for ch in RE50 if ch.isalnum())
+        self.assertEqual(p.nfa.n_states, symbol_occurrences + 1)
+        self.assertEqual(p.nfa.start, 0)
+        self.assertTrue(all(symbol != "ε" for _, symbol, _ in p.nfa.transitions))
+
+    def test_epsilon_expression_becomes_epsilon_free_nfa(self):
+        p = Pipeline("ε")
+        self.assertFalse(any(symbol == "ε" for _, symbol, _ in p.nfa.transitions))
+        self.assertTrue(p.nfa.accepts(""))
+        self.assertFalse(p.nfa.accepts("a"))
 
     def test_exhaustive_language(self):
         p = Pipeline(RE50)
@@ -125,6 +139,9 @@ class TestExpression(unittest.TestCase):
         dot = to_dot("min", r["minimization"]["min_dfa"])
         self.assertIn("palegreen", dot)
         self.assertIn("doublecircle", dot)
+        nfa_dot = to_dot("nfa", r["nfa"])
+        self.assertNotIn("ε", nfa_dot)
+        self.assertIn('"7" [shape=doublecircle', nfa_dot)
 
 
 class TestOnlyThisExpression(unittest.TestCase):
@@ -200,7 +217,9 @@ class TestGenericEngine(unittest.TestCase):
         for text in ["a", "a*", "(a)", "((a))*", "a+b+c", "ab*c", "a**", "ε", "aε", "a | b", " ( a + b ) * a b b "]:
             with self.subTest(text=text):
                 p = Pipeline(text)                      # builds NFA, DFA and minimal DFA without error
+                self.assertTrue(all(symbol != "ε" for _, symbol, _ in p.nfa.transitions), text)
                 for w in all_words(p.parsed.alphabet or ["a"], 4):
+                    self.assertEqual(p.nfa.accepts(w), p.oracle(w), ("NFA", text, w))
                     self.assertEqual(p.min_dfa.accepts(w), p.oracle(w), (text, w))
 
     def test_double_star_warning(self):

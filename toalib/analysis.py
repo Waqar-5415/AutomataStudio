@@ -2,7 +2,7 @@
 analysis.py - Runs the complete pipeline  RE -> NFA -> DFA -> minimal DFA
 and packages everything (tables, logs, verification) as plain JSON-able dicts.
 
-    parse (regex_parser)  ->  Thompson (thompson)  ->  subset construction (dfa)
+    parse (regex_parser)  ->  simple NFA (Glushkov position construction)  ->  subset construction (dfa)
     ->  Hopcroft / Table-filling (minimize)  ->  verification (this file)
 """
 from __future__ import annotations
@@ -15,7 +15,7 @@ from .config import EXPRESSION, is_supported
 from .dfa import DFA, LimitError, complete, simulate, subset_construction
 from .minimize import minimize
 from .regex_parser import RegexError, parse, to_python_re, to_tree
-from .thompson import EPS, NFA, build_nfa
+from .nfa import EPS, NFA, build_nfa
 
 
 
@@ -118,7 +118,7 @@ def verify(p: Pipeline, cap: int = 12000) -> dict:
         "all_agree": not mismatches and exact and p.min["agree"],
         "exact_equivalence": exact,
         "algorithms_agree": p.min["agree"],
-        "oracles": ["Thompson NFA simulation", "DFA (subset construction)",
+        "oracles": ["Simple NFA simulation", "DFA (subset construction)",
                     "Minimized DFA (Hopcroft)", "Python re.fullmatch (independent)"],
     }
 
@@ -231,7 +231,7 @@ def to_dot(kind: str, data: dict) -> str:
              '  edge [fontname="Helvetica"];', '  __start [shape=point, style=invis, width=0];']
     if kind == "nfa":
         names = [str(i) for i in range(data["n_states"])]
-        start, finals = str(data["start"]), {str(data["accept"])}
+        start, finals = str(data["start"]), {str(s) for s in data["accepts"]}
         edges: Dict = {}
         for a, sym, b in data["transitions"]:
             edges.setdefault((str(a), str(b)), []).append(sym)

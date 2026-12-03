@@ -115,7 +115,7 @@ def serve(port: int = 8050, open_browser: bool = True) -> None:
     httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     url = f"http://127.0.0.1:{port}/"
     print("=" * 64)
-    print("  Automata Studio   |   RE → NFA → DFA → Minimized DFA")
+    print("  Automata Studio   |   RE -> NFA -> DFA -> Minimized DFA")
     print(f"  Expression: {EXPRESSION}")
     print(f"  Running at  {url}")
     print("  Press Ctrl+C in this terminal to stop.")
